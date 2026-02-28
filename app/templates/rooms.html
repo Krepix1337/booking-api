@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Номера в {{ hotel.name }}</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        .room-card {
+            transition: transform 0.2s;
+        }
+        .room-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 20px rgba(0,0,0,0.1);
+        }
+        .carousel-image {
+            width: 100%;
+            height: 250px;
+            object-fit: cover;
+        }
+    </style>
+</head>
+<body>
+
+<nav class="navbar navbar-expand-lg navbar-light bg-light mb-4">
+    <div class="container">
+        <a class="navbar-brand" href="/pages/hotels">Бронировочка</a>
+        <div class="navbar-nav">
+            <a class="nav-link" href="/pages/hotels?location={{ request.query_params.get('location') }}&date_from={{ date_from }}&date_to={{ date_to }}">← К отелям</a>
+        </div>
+    </div>
+</nav>
+
+<div class="container">
+    <h1 class="mb-4">Номера в <span class="text-primary">{{ hotel.name }}</span></h1>
+
+    {% if rooms %}
+        <div class="row row-cols-1 row-cols-md-2 g-4">
+            {% for room in rooms %}
+            <div class="col">
+                <div class="card room-card">
+                    <div id="carousel-{{ room.id }}" class="carousel slide" data-bs-ride="carousel">
+                        <div class="carousel-inner">
+                            {% for i in range(1, 4) %}
+                            <div class="carousel-item {% if loop.index == 1 %}active{% endif %}">
+                                <img
+                                    src="/static/images/rooms/{{ room.id }}-{{ i }}.webp"
+                                    class="carousel-image d-block w-100"
+                                    alt="Фото {{ loop.index }} номера {{ room.name }}"
+                                    onerror="this.src='/static/images/rooms/placeholder.webp';"
+                                >
+                            </div>
+                            {% endfor %}
+                        </div>
+                        <button class="carousel-control-prev" type="button" data-bs-target="#carousel-{{ room.id }}" data-bs-slide="prev">
+                            <span class="carousel-control-prev-icon" aria-hidden="true"></span>
+                            <span class="visually-hidden">Предыдущее</span>
+                        </button>
+                        <button class="carousel-control-next" type="button" data-bs-target="#carousel-{{ room.id }}" data-bs-slide="next">
+                            <span class="carousel-control-next-icon" aria-hidden="true"></span>
+                            <span class="visually-hidden">Следующее</span>
+                        </button>
+                    </div>
+
+                    <div class="card-body">
+                        <h5 class="card-title">{{ room.name }}</h5>
+                        <p class="card-text">
+                            {{ room.description or "Описание недоступно" }}<br>
+                            <strong>Цена:</strong> {{ room.price }} ₽/ночь<br>
+                            <strong>Доступно:</strong> {{ room.quantity }} шт.<br>
+                            <strong>Услуги:</strong>
+                            {% if room.services %}
+                                {{ room.services|join(', ') }}
+                            {% else %}
+                                Нет
+                            {% endif %}
+                        </p>
+
+                        <form id="book-room-{{ room.id }}" style="display:inline;">
+                            <input type="hidden" name="room_id" value="{{ room.id }}">
+                            <input type="hidden" name="date_from" value="{{ date_from }}">
+                            <input type="hidden" name="date_to" value="{{ date_to }}">
+                            <button type="submit" class="btn btn-success">Забронировать</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    {% else %}
+        <div class="alert alert-warning">Нет доступных номеров в этом отеле</div>
+    {% endif %}
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+<script>
+    document.querySelectorAll('form[id^="book-room-"]').forEach(form => {
+        form.onsubmit = async (e) => {
+            e.preventDefault();
+            const formData = new FormData(e.target);
+            const data = Object.fromEntries(formData);
+            const payload = {
+                room_id: parseInt(data.room_id),
+                date_from: data.date_from,
+                date_to: data.date_to
+            };
+
+            if (!payload.date_from || !payload.date_to) {
+                alert("Пожалуйста, убедитесь, что выбраны даты заезда и выезда");
+                return;
+            }
+
+            try {
+                const res = await fetch('/bookings/add', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(payload)
+                });
+
+                if (res.ok) {
+                    alert('Номер успешно забронирован!');
+                    window.location.href = '/pages/bookings';
+                } else {
+                    const error = await res.json().catch(() => ({}));
+                    alert('Ошибка: ' + (error.detail || 'Не удалось забронировать номер'));
+                }
+            } catch (err) {
+                alert('Ошибка подключения к серверу');
+            }
+        };
+    });
+</script>
+
+</body>
+</html>
